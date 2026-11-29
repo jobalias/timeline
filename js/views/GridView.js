@@ -22,6 +22,43 @@ const SWIPE = {
 };
 
 const HOURS_FILTER_KEY = 'hoursFilterX';
+const VIEW_MODE_KEY = 'gridViewMode';
+const DEFAULT_VIEW_MODE = 'open';
+
+// "Show…" menu. `test(st, daysLeft)` decides whether a subtask is visible;
+// daysLeft is null when the subtask has no due date. `group` draws separators.
+const VIEW_MODES = [
+  { id: 'open',    group: 0, icon: '○',  color: 'var(--accent)',
+    label: 'All open', hint: 'Everything not yet done (default)',
+    test: (st) => !st.done },
+  { id: 'all',     group: 0, icon: '◉',  color: 'var(--c-gray-500)',
+    label: 'Everything', hint: 'Includes completed',
+    test: () => true },
+  { id: 'done',    group: 0, icon: '✓',  color: 'var(--green)',
+    label: 'Only completed', hint: 'Finished subtasks',
+    test: (st) => st.done },
+
+  { id: 'today',   group: 1, icon: '☀',  color: 'var(--c-yellow)',
+    label: 'Due today', hint: 'Open, due today',
+    test: (st, d) => !st.done && d === 0 },
+  { id: 'week',    group: 1, icon: '📅', color: 'var(--c-orange-700)',
+    label: 'Due this week', hint: 'Open, due in the next 7 days',
+    test: (st, d) => !st.done && d !== null && d >= 0 && d <= 6 },
+  { id: 'overdue', group: 1, icon: '⚠',  color: 'var(--danger)',
+    label: 'Overdue', hint: 'Open, past their due date',
+    test: (st, d) => !st.done && d !== null && d < 0 },
+
+  { id: 'unsched', group: 2, icon: '⏰', color: 'var(--clock-pending-border)',
+    label: 'Needs scheduling', hint: 'Estimated hours not yet on the calendar',
+    test: (st) => !st.done && !st.waiting && st.remainingHours > 0 },
+  { id: 'waiting', group: 2, icon: '🏓', color: 'var(--c-blue-dark)',
+    label: 'Waiting on others', hint: 'Ball in their court',
+    test: (st) => !st.done && st.waiting },
+  { id: 'nodate',  group: 2, icon: '∅',  color: 'var(--c-gray-400)',
+    label: 'No due date', hint: 'Open, no due date set',
+    test: (st, d) => !st.done && d === null },
+];
+const modeById = (id) => VIEW_MODES.find((m) => m.id === id) || VIEW_MODES[0];
 const NOTE_BADGE = '<span class="note-dot" title="Has a note"></span>';
 
 const isMobileWidth = () => window.innerWidth <= MOBILE_BREAKPOINT;
@@ -41,7 +78,11 @@ export class GridView {
     this.onOpenSubtaskNote = onOpenSubtaskNote || (() => {});
     this.onToggleWaiting = onToggleWaiting || (() => {});
 
-    this.showCompleted = false;
+    this.viewMode = DEFAULT_VIEW_MODE;
+    try {
+      const saved = localStorage.getItem(VIEW_MODE_KEY);
+      if (saved && VIEW_MODES.some((m) => m.id === saved)) this.viewMode = saved;
+    } catch { /* storage unavailable */ }
     this.hoursFilter = null;   // "⏱ Under X h" threshold; null = off
     this.wrap = document.getElementById('gridWrap');
 
@@ -63,10 +104,21 @@ export class GridView {
   render() {
     const tasks = this.store.getSorted();
     this._updateHoursCount(tasks);
+    this._updateViewFilterUi(tasks);
 
     if (tasks.length === 0) {
       this.wrap.innerHTML =
         '<div class="empty">No tasks yet. Click “+ Add Task” to start.</div>';
+      return;
+    }
+
+    if (this._visibleTasks(tasks).length === 0) {
+      const mode = modeById(this.viewMode);
+      this.wrap.innerHTML = `<div class="empty vf-empty">
+          <span class="vf-empty-icon" style="color:${mode.color};">${mode.icon}</span>
+          Nothing matches “${mode.label}”.
+          <button type="button" class="vf-empty-reset">Show all open</button>
+        </div>`;
       return;
     }
 
@@ -119,7 +171,7 @@ export class GridView {
     this._bindMobileNoteTap();
     this._bindMobileSwipe();
     this._bindCheckboxChange();
-    this._bindShowCompletedToggles();
+    this._bindViewFilter();
     this._bindScroll();
     this._bindResize();
     this._bindWindowNav();
@@ -257,23 +309,111 @@ export class GridView {
     });
   }
 
-  // Grid header checkbox and settings-modal checkbox stay in sync
-  _bindShowCompletedToggles() {
-    ['showCompleted', 'showCompletedSetting'].forEach((id) => {
-      const checkbox = document.getElementById(id);
-      checkbox?.addEventListener('change', () => {
-        this.showCompleted = checkbox.checked;
-        this._syncShowCompletedControls();
-        this.render();
-      });
+  // ----- "Show…" view filter -----
+
+  _bindViewFilter() {
+    const box = document.getElementById('viewFilter');
+    const btn = document.getElementById('viewFilterBtn');
+    const menu = document.getElementById('viewFilterMenu');
+    if (!box || !btn || !menu) return;
+
+    const setOpen = (open) => {
+      menu.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      box.classList.toggle('open', open);
+      if (open) menu.querySelector('.vf-item.active')?.focus();
+    };
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setOpen(menu.hidden);
+    });
+
+    menu.addEventListener('click', (e) => {
+      const item = e.target.closest('.vf-item');
+      if (!item) return;
+      this.setViewMode(item.dataset.mode);
+      setOpen(false);
+      btn.focus();
+    });
+
+    menu.addEventListener('keydown', (e) => {
+      const items = [...menu.querySelectorAll('.vf-item')];
+      const i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      if (e.key === 'ArrowUp')   { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!menu.hidden && !box.contains(e.target)) setOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); }
+    });
+
+    // "Show all open" link inside the no-results message
+    this.wrap.addEventListener('click', (e) => {
+      if (e.target.closest('.vf-empty-reset')) this.setViewMode(DEFAULT_VIEW_MODE);
     });
   }
 
-  _syncShowCompletedControls() {
-    ['showCompleted', 'showCompletedSetting'].forEach((id) => {
-      const checkbox = document.getElementById(id);
-      if (checkbox) checkbox.checked = this.showCompleted;
-    });
+  setViewMode(id) {
+    this.viewMode = modeById(id).id;
+    try { localStorage.setItem(VIEW_MODE_KEY, this.viewMode); } catch {}
+    this.render();
+  }
+
+  _daysLeft(st) {
+    if (!st.due) return null;
+    const due = parseYmd(st.due);
+    if (!due) return null;
+    return Math.round((startOfDay(due) - startOfDay(new Date())) / DAY_MS);
+  }
+
+  _matchesView(st) {
+    return modeById(this.viewMode).test(st, this._daysLeft(st));
+  }
+
+  // Refreshes the button (icon, label, color) and the menu (with live counts)
+  _updateViewFilterUi(tasks) {
+    const box = document.getElementById('viewFilter');
+    const menu = document.getElementById('viewFilterMenu');
+    if (!box || !menu) return;
+
+    const mode = modeById(this.viewMode);
+    const isDefault = mode.id === DEFAULT_VIEW_MODE;
+    const col = box.closest('.grid-col');
+
+    box.style.setProperty('--vf-color', mode.color);
+    box.classList.toggle('active', !isDefault);
+    col?.style.setProperty('--vf-color', mode.color);
+    col?.classList.toggle('vf-filtered', !isDefault);
+
+    document.getElementById('viewFilterIcon').textContent = mode.icon;
+    document.getElementById('viewFilterLabel').textContent =
+      isDefault ? 'Show…' : `Showing: ${mode.label}`;
+    document.getElementById('viewFilterBtn').title =
+      isDefault ? 'Choose which subtasks to show' : `${mode.label} — ${mode.hint}. Click to change.`;
+
+    const subs = tasks.flatMap((t) => t.subtasks).map((st) => [st, this._daysLeft(st)]);
+    let lastGroup = 0;
+    menu.innerHTML = '<div class="vf-menu-title">Show subtasks</div>' + VIEW_MODES.map((m) => {
+      const n = subs.filter(([st, d]) => m.test(st, d)).length;
+      const sep = m.group !== lastGroup ? '<div class="vf-sep" role="separator"></div>' : '';
+      lastGroup = m.group;
+      const active = m.id === mode.id;
+      return `${sep}<button type="button" role="menuitemradio" aria-checked="${active}"
+          class="vf-item${active ? ' active' : ''}${n === 0 ? ' empty' : ''}"
+          data-mode="${m.id}" style="--vf-color:${m.color};">
+          <span class="vf-item-icon">${m.icon}</span>
+          <span class="vf-item-text">
+            <span class="vf-item-label">${m.label}</span>
+            <span class="vf-item-hint">${m.hint}</span>
+          </span>
+          <span class="vf-item-count">${n}</span>
+          <span class="vf-item-check">${active ? '✓' : ''}</span>
+        </button>`;
+    }).join('');
   }
 
   _bindScroll() {
@@ -614,9 +754,14 @@ export class GridView {
     return task.subtasks.length > 0 && task.subtasks.every((st) => st.done);
   }
 
+  // Default view keeps the old behavior (always-tasks and empty tasks stay visible).
+  // Every other view hides tasks that have no matching subtasks.
   _visibleTasks(tasks) {
-    return tasks.filter((task) =>
-      task.persistent || this.showCompleted || !this._isTaskDone(task));
+    if (this.viewMode === 'all') return tasks;
+    if (this.viewMode === DEFAULT_VIEW_MODE) {
+      return tasks.filter((task) => task.persistent || !this._isTaskDone(task));
+    }
+    return tasks.filter((task) => task.subtasks.some((st) => this._matchesView(st)));
   }
 
   // Open subtasks first, keeping each one's original index for data attributes
@@ -624,7 +769,7 @@ export class GridView {
     return task.subtasks
       .map((st, si) => ({ st, si }))
       .sort((a, b) => (a.st.done ? 1 : 0) - (b.st.done ? 1 : 0))
-      .filter(({ st }) => !st.done || this.showCompleted);
+      .filter(({ st }) => this._matchesView(st));
   }
 
   _renderTaskLabel(tag, nameCls, task) {

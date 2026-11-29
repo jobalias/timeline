@@ -343,7 +343,7 @@ th, td {
   background: var(--panel);
 }
 
-/* ---- "Show completed" toggle ---- */
+/* ---- Grid corner bar: "Show…" filter + "Clear completed…" ---- */
 .show-completed-mini {
   position: absolute;
   top: 10px;
@@ -368,14 +368,170 @@ th, td {
   accent-color: var(--accent);
   margin: 0;
 }
-.show-completed-mini .scm-toggle {
-  display: flex;
+/* ---- "Show…" view filter ---- */
+.view-filter {
+  position: relative;
+  --vf-color: var(--accent);
+}
+.view-filter .vf-btn {
+  display: inline-flex;
   align-items: center;
   gap: 5px;
   margin: 0;
+  padding: 1px 7px 1px 5px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
   font-size: inherit;
-  color: inherit;
+  font-weight: 600;
+  color: var(--muted);
   cursor: pointer;
+}
+.view-filter .vf-btn:hover,
+.view-filter.open .vf-btn {
+  transform: none;
+  box-shadow: none;
+  border-color: var(--border);
+  color: var(--text);
+}
+.view-filter .vf-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--vf-color);
+}
+.view-filter .vf-caret { font-size: 9px; opacity: 0.7; }
+
+/* A non-default view is active: tint the button in that view's color */
+.view-filter.active .vf-btn {
+  color: var(--vf-color);
+  border-color: var(--vf-color);
+  background: color-mix(in srgb, var(--vf-color) 12%, var(--panel));
+}
+.view-filter.active .vf-label { color: var(--text); }
+
+/* …and draw a colored rule across the top of the grid so it's obvious rows are hidden */
+.grid-col.vf-filtered .grid-wrap {
+  box-shadow: inset 0 3px 0 var(--vf-color);
+}
+
+.vf-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -8px;
+  z-index: 20;
+  width: 270px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-modal);
+  white-space: normal;
+}
+.vf-menu[hidden] { display: none; }
+.vf-menu-title {
+  padding: 4px 8px 6px;
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.vf-sep {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--cell-border);
+}
+.vf-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border: none;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  font-size: var(--fs-small);
+  color: var(--text);
+  cursor: pointer;
+}
+.vf-item:hover,
+.vf-item:focus-visible {
+  transform: none;
+  box-shadow: none;
+  outline: none;
+  background: color-mix(in srgb, var(--vf-color) 10%, var(--panel));
+}
+.vf-item.active {
+  border-left-color: var(--vf-color);
+  background: color-mix(in srgb, var(--vf-color) 15%, var(--panel));
+}
+.vf-item-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--vf-color);
+  background: color-mix(in srgb, var(--vf-color) 16%, var(--panel));
+}
+.vf-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.vf-item-label { font-weight: 600; }
+.vf-item-hint {
+  font-size: var(--fs-tiny);
+  color: var(--muted);
+}
+.vf-item-count {
+  flex: none;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  color: var(--vf-color);
+  background: color-mix(in srgb, var(--vf-color) 14%, var(--panel));
+}
+.vf-item.empty .vf-item-count { color: var(--muted); background: var(--neutral-bg); }
+.vf-item.empty .vf-item-label { color: var(--muted); }
+.vf-item-check {
+  flex: none;
+  width: 12px;
+  font-weight: 700;
+  color: var(--vf-color);
+}
+
+/* Shown in the grid when the chosen view has no matches */
+.vf-empty {
+  padding-top: 48px;
+}
+.vf-empty-icon {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 22px;
+}
+.vf-empty-reset {
+  display: block;
+  margin: 10px auto 0;
+  font-size: var(--fs-small);
 }
 .show-completed-mini .scm-clear {
   margin-left: 3px;
@@ -418,10 +574,15 @@ th, td {
    .label-col and must win the min-width tie.
    ============================================================ */
 @media (max-width: 768px) {
+  /* Phone: keep only the "Show…" filter, placed above the card list */
   .show-completed-mini {
     position: static !important;
-    display: none !important;
+    order: -1;
+    align-self: flex-start;
+    margin-bottom: 10px;
   }
+  .show-completed-mini .scm-clear { display: none; }
+  .vf-menu { left: -8px; width: min(290px, calc(100vw - 32px)); }
 
   /* Plain container for the list instead of the scrolling table */
   .grid-wrap {

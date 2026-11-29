@@ -126,7 +126,15 @@
         <div class="grid-col">
           <div class="grid-wrap" id="gridWrap"></div>
           <div class="show-completed-mini" id="showCompletedLabel">
-            <label class="scm-toggle"><input type="checkbox" id="showCompleted"> Show completed</label>
+            <div class="view-filter" id="viewFilter">
+              <button class="vf-btn" id="viewFilterBtn" type="button"
+                      aria-haspopup="menu" aria-expanded="false" title="Choose which subtasks to show">
+                <span class="vf-icon" id="viewFilterIcon">○</span>
+                <span class="vf-label" id="viewFilterLabel">Show…</span>
+                <span class="vf-caret">▾</span>
+              </button>
+              <div class="vf-menu" id="viewFilterMenu" role="menu" hidden></div>
+            </div>
             <button class="scm-clear" id="clearCompletedBtn" type="button"
                     title="Remove completed subtasks, or completed tasks and subtasks">Clear completed…</button>
           </div>
@@ -261,17 +269,6 @@
         </div>
         <label class="switch">
           <input type="checkbox" id="syncToggle">
-          <span class="switch-slider"></span>
-        </label>
-      </div>
-
-      <div class="settings-row">
-        <div class="settings-row-text">
-          <div class="settings-row-title">Show completed tasks</div>
-          <div class="settings-row-desc">Display tasks and subtasks that are fully done.</div>
-        </div>
-        <label class="switch">
-          <input type="checkbox" id="showCompletedSetting">
           <span class="switch-slider"></span>
         </label>
       </div>

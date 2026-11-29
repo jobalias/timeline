@@ -1,4 +1,4 @@
-// Owns the ⚙️ settings popup: calendar sync on/off flows, calendar picker, show-completed,
+// Owns the ⚙️ settings popup: calendar sync on/off flows, calendar picker,
 // the two expanders, and (via AlwaysTasksList) the Always Tasks section.
 
 import { Modal } from '../core/Modal.js';
@@ -33,8 +33,6 @@ export class SettingsController extends Modal {
     this.syncToggle.checked = this.store.getCalendarSyncEnabled();
     this.calendarPicker.populateList();
     this.alwaysTasks.render();
-    const showCompleted = document.getElementById('showCompletedSetting');
-    if (showCompleted) showCompleted.checked = this.grid.showCompleted;
     this.show();
   }
 
