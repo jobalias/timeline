@@ -2,6 +2,7 @@ import { startOfDay, ymdLocal, hhmm, parseLocalDate, parseLocalDateTime, fmtShor
 import { escapeHtml, _isDueToday } from '../utils.js';
 import { TimeBlock } from '../models/Subtask.js';
 import { View } from '../core/View.js';
+import { ViewFilter } from '../core/ViewFilter.js';
 
 const MOBILE_BREAKPOINT_PX = 768;
 const MS_PER_HOUR = 3600000;
@@ -27,6 +28,19 @@ export class PlannerView extends View {
     this.container = document.getElementById('plannerViewContainer');
     this.calendarEl = document.getElementById('plannerCalendar');
     this.backlogEl = document.getElementById('backlogCards');
+    this.backlogStrip = document.getElementById('backlogStrip');
+
+    // Same "Show…" filter as the Grid, minus the completed-work options
+    // (the backlog only ever lists open subtasks)
+    this.filter = new ViewFilter(document.getElementById('plannerViewFilter'), {
+      modes: ['open', 'today', 'week', 'overdue', 'quick', 'unsched', 'waiting', 'nodate'],
+      storageKey: 'plannerViewMode',
+      title: 'Show in backlog',
+      onChange: () => this._renderBacklog(),
+    });
+    this.backlogEl.addEventListener('click', (e) => {
+      if (e.target.closest('.vf-empty-reset')) this.filter.reset();
+    });
 
     this._bindGlobalEvents();
   }
@@ -544,10 +558,13 @@ export class PlannerView extends View {
 
   // ---------- backlog ----------
   _renderBacklog() {
+    this._updateViewFilterUi();
     const cards = this._collectBacklogCards().sort(compareBacklogCards);
 
     if (cards.length === 0) {
-      this.backlogEl.innerHTML = '<div class="backlog-empty">No subtasks to schedule. 🎉</div>';
+      this.backlogEl.innerHTML = this.filter.isDefault
+        ? '<div class="backlog-empty">No subtasks to schedule. 🎉</div>'
+        : this.filter.emptyHtml();
       return;
     }
 
@@ -557,7 +574,16 @@ export class PlannerView extends View {
     );
   }
 
-  // A selected card stays visible ("popped") even when hide-fully-scheduled would hide it.
+  // Counts in the menu reflect what the backlog could show (open subtasks)
+  _updateViewFilterUi() {
+    const open = this.store.getAll().flatMap((t) => t.subtasks).filter((st) => !st.done);
+    this.filter.refresh(open);
+    this.backlogStrip?.style.setProperty('--vf-color', this.filter.mode.color);
+    this.backlogStrip?.classList.toggle('vf-filtered', !this.filter.isDefault);
+  }
+
+  // A selected card stays visible ("popped") even when hide-fully-scheduled
+  // or the "Show…" filter would hide it.
   _collectBacklogCards() {
     const cards = [];
     this.store.getAll().forEach((task) => {
@@ -567,7 +593,7 @@ export class PlannerView extends View {
         const remaining = st.estHoursNum - st.allocatedHours;
         const fullyScheduled = st.estHoursNum > 0 && remaining <= 0;
         const isSelected = this._isSelected(task.id, subIndex);
-        const wouldBeHidden = this.hideScheduled && fullyScheduled;
+        const wouldBeHidden = (this.hideScheduled && fullyScheduled) || !this.filter.matches(st);
         if (wouldBeHidden && !isSelected) return;
 
         cards.push({

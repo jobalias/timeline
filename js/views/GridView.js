@@ -1,6 +1,7 @@
 import { DAYS_SHOWN } from '../config.js';
 import { startOfDay, sameDay, parseYmd, fmtShortDate } from '../core/dates.js';
 import { escapeHtml, _isDueToday } from '../utils.js';
+import { ViewFilter, DEFAULT_VIEW_MODE } from '../core/ViewFilter.js';
 
 const MOBILE_BREAKPOINT = 768;   // same as the phone breakpoint in css/grid.css
 const MOBILE_DAYS_SHOWN = 10;
@@ -21,56 +22,6 @@ const SWIPE = {
   snapBackMs: 200,
 };
 
-// "⚡ Quick tasks" view: estimate at or under this many hours (typeable in the menu)
-const QUICK_HOURS_DEFAULT = 0.5;
-const QUICK_HOURS_KEY = 'quickTaskHours';
-let quickHours = QUICK_HOURS_DEFAULT;
-try {
-  const saved = parseFloat(localStorage.getItem(QUICK_HOURS_KEY));
-  if (saved > 0) quickHours = saved;
-} catch { /* storage unavailable */ }
-
-const VIEW_MODE_KEY = 'gridViewMode';
-const DEFAULT_VIEW_MODE = 'open';
-
-// "Show…" menu. `test(st, daysLeft)` decides whether a subtask is visible;
-// daysLeft is null when the subtask has no due date. `group` draws separators.
-const VIEW_MODES = [
-  { id: 'open',    group: 0, icon: '○',  color: 'var(--accent)',
-    label: 'All open', hint: 'Everything not yet done (default)',
-    test: (st) => !st.done },
-  { id: 'all',     group: 0, icon: '◉',  color: 'var(--c-gray-500)',
-    label: 'Everything', hint: 'Includes completed',
-    test: () => true },
-  { id: 'done',    group: 0, icon: '✓',  color: 'var(--green)',
-    label: 'Only completed', hint: 'Finished subtasks',
-    test: (st) => st.done },
-
-  { id: 'today',   group: 1, icon: '☀',  color: 'var(--c-yellow)',
-    label: 'Due today', hint: 'Open, due today',
-    test: (st, d) => !st.done && d === 0 },
-  { id: 'week',    group: 1, icon: '📅', color: 'var(--c-orange-700)',
-    label: 'Due this week', hint: 'Open, due in the next 7 days',
-    test: (st, d) => !st.done && d !== null && d >= 0 && d <= 6 },
-  { id: 'overdue', group: 1, icon: '⚠',  color: 'var(--danger)',
-    label: 'Overdue', hint: 'Open, past their due date',
-    test: (st, d) => !st.done && d !== null && d < 0 },
-
-  { id: 'quick',   group: 2, icon: '⚡', color: 'var(--c-gold-300)',
-    label: 'Quick tasks', hours: true,
-    get hint() { return `Open, estimated ${quickHours}h or less`; },
-    test: (st) => !st.done && st.estHoursNum > 0 && st.estHoursNum <= quickHours },
-  { id: 'unsched', group: 2, icon: '⏰', color: 'var(--clock-pending-border)',
-    label: 'Needs scheduling', hint: 'Estimated hours not yet on the calendar',
-    test: (st) => !st.done && !st.waiting && st.remainingHours > 0 },
-  { id: 'waiting', group: 2, icon: '🏓', color: 'var(--c-blue-dark)',
-    label: 'Waiting on others', hint: 'Ball in their court',
-    test: (st) => !st.done && st.waiting },
-  { id: 'nodate',  group: 2, icon: '∅',  color: 'var(--c-gray-400)',
-    label: 'No due date', hint: 'Open, no due date set',
-    test: (st, d) => !st.done && d === null },
-];
-const modeById = (id) => VIEW_MODES.find((m) => m.id === id) || VIEW_MODES[0];
 const NOTE_BADGE = '<span class="note-dot" title="Has a note"></span>';
 
 const isMobileWidth = () => window.innerWidth <= MOBILE_BREAKPOINT;
@@ -90,16 +41,17 @@ export class GridView {
     this.onOpenSubtaskNote = onOpenSubtaskNote || (() => {});
     this.onToggleWaiting = onToggleWaiting || (() => {});
 
-    this.viewMode = DEFAULT_VIEW_MODE;
-    try {
-      const saved = localStorage.getItem(VIEW_MODE_KEY);
-      if (saved && VIEW_MODES.some((m) => m.id === saved)) this.viewMode = saved;
-    } catch { /* storage unavailable */ }
     this.wrap = document.getElementById('gridWrap');
 
     this.isMobile = isMobileWidth();
     this.effectiveDays = this.isMobile ? MOBILE_DAYS_SHOWN : DAYS_SHOWN;
     this.windowStart = this._todayWindowStart();
+
+    // "Show…" filter in the grid's top-left corner (css/viewfilter.css)
+    this.filter = new ViewFilter(document.getElementById('viewFilter'), {
+      storageKey: 'gridViewMode',
+      onChange: () => this.render(),
+    });
 
     this._bindEvents();
   }
@@ -123,12 +75,7 @@ export class GridView {
     }
 
     if (this._visibleTasks(tasks).length === 0) {
-      const mode = modeById(this.viewMode);
-      this.wrap.innerHTML = `<div class="empty vf-empty">
-          <span class="vf-empty-icon" style="color:${mode.color};">${mode.icon}</span>
-          Nothing matches “${mode.label}”.
-          <button type="button" class="vf-empty-reset">Show all open</button>
-        </div>`;
+      this.wrap.innerHTML = this.filter.emptyHtml();
       return;
     }
 
@@ -321,156 +268,17 @@ export class GridView {
   // ----- "Show…" view filter -----
 
   _bindViewFilter() {
-    const box = document.getElementById('viewFilter');
-    const btn = document.getElementById('viewFilterBtn');
-    const menu = document.getElementById('viewFilterMenu');
-    if (!box || !btn || !menu) return;
-
-    const setOpen = (open) => {
-      menu.hidden = !open;
-      btn.setAttribute('aria-expanded', String(open));
-      box.classList.toggle('open', open);
-      if (open) menu.querySelector('.vf-item.active')?.focus();
-    };
-
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setOpen(menu.hidden);
-    });
-
-    const choose = (item) => {
-      this.setViewMode(item.dataset.mode);
-      setOpen(false);
-      btn.focus();
-    };
-
-    menu.addEventListener('click', (e) => {
-      if (e.target.closest('.vf-hours')) return;   // typing a number, not choosing
-      const item = e.target.closest('.vf-item');
-      if (item) choose(item);
-    });
-
-    // Typing in the Quick tasks number switches to that view and filters live,
-    // without rebuilding the menu (that would steal focus from the input)
-    menu.addEventListener('input', (e) => {
-      if (!e.target.classList.contains('vf-hours-input')) return;
-      const x = parseFloat(e.target.value);
-      if (!(x > 0)) return;
-      quickHours = x;
-      try { localStorage.setItem(QUICK_HOURS_KEY, String(x)); } catch {}
-      this.setViewMode('quick', { keepMenu: true });
-    });
-
-    menu.addEventListener('keydown', (e) => {
-      if (e.target.classList.contains('vf-hours-input')) {
-        if (e.key === 'Enter') { e.preventDefault(); choose(e.target.closest('.vf-item')); }
-        return;   // leave arrow keys to the number field
-      }
-      if (e.key === 'Enter' || e.key === ' ') {
-        const item = e.target.closest('.vf-item');
-        if (item) { e.preventDefault(); choose(item); }
-        return;
-      }
-      const items = [...menu.querySelectorAll('.vf-item')];
-      const i = items.indexOf(document.activeElement);
-      if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
-      if (e.key === 'ArrowUp')   { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-    });
-
-    document.addEventListener('click', (e) => {
-      if (!menu.hidden && !box.contains(e.target)) setOpen(false);
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); }
-    });
-
-    // "Show all open" link inside the no-results message
+    // "Show all open" button inside the no-results message
     this.wrap.addEventListener('click', (e) => {
-      if (e.target.closest('.vf-empty-reset')) this.setViewMode(DEFAULT_VIEW_MODE);
+      if (e.target.closest('.vf-empty-reset')) this.filter.reset();
     });
   }
 
-  setViewMode(id, { keepMenu = false } = {}) {
-    this.viewMode = modeById(id).id;
-    try { localStorage.setItem(VIEW_MODE_KEY, this.viewMode); } catch {}
-    this._keepMenu = keepMenu;
-    this.render();
-    this._keepMenu = false;
-  }
-
-  _daysLeft(st) {
-    if (!st.due) return null;
-    const due = parseYmd(st.due);
-    if (!due) return null;
-    return Math.round((startOfDay(due) - startOfDay(new Date())) / DAY_MS);
-  }
-
-  _matchesView(st) {
-    return modeById(this.viewMode).test(st, this._daysLeft(st));
-  }
-
-  // Refreshes the button (icon, label, color) and the menu (with live counts)
   _updateViewFilterUi(tasks) {
-    const box = document.getElementById('viewFilter');
-    const menu = document.getElementById('viewFilterMenu');
-    if (!box || !menu) return;
-
-    const mode = modeById(this.viewMode);
-    const isDefault = mode.id === DEFAULT_VIEW_MODE;
-    const col = box.closest('.grid-col');
-
-    box.style.setProperty('--vf-color', mode.color);
-    box.classList.toggle('active', !isDefault);
-    col?.style.setProperty('--vf-color', mode.color);
-    col?.classList.toggle('vf-filtered', !isDefault);
-
-    document.getElementById('viewFilterIcon').textContent = mode.icon;
-    document.getElementById('viewFilterLabel').textContent =
-      isDefault ? 'Show…' : `Showing: ${mode.label}`;
-    document.getElementById('viewFilterBtn').title =
-      isDefault ? 'Choose which subtasks to show' : `${mode.label} — ${mode.hint}. Click to change.`;
-
-    const subs = tasks.flatMap((t) => t.subtasks).map((st) => [st, this._daysLeft(st)]);
-    const countFor = (m) => subs.filter(([st, d]) => m.test(st, d)).length;
-
-    // While the user is typing hours, patch counts/active state in place
-    if (this._keepMenu && menu.querySelector('.vf-item')) {
-      menu.querySelectorAll('.vf-item').forEach((el) => {
-        const m = modeById(el.dataset.mode);
-        const n = countFor(m);
-        const active = m.id === mode.id;
-        el.classList.toggle('active', active);
-        el.classList.toggle('empty', n === 0);
-        el.setAttribute('aria-checked', String(active));
-        el.querySelector('.vf-item-count').textContent = n;
-        el.querySelector('.vf-item-check').textContent = active ? '✓' : '';
-      });
-      return;
-    }
-
-    let lastGroup = 0;
-    menu.innerHTML = '<div class="vf-menu-title">Show subtasks</div>' + VIEW_MODES.map((m) => {
-      const n = countFor(m);
-      const sep = m.group !== lastGroup ? '<div class="vf-sep" role="separator"></div>' : '';
-      lastGroup = m.group;
-      const active = m.id === mode.id;
-      const hint = m.hours
-        ? `<span class="vf-item-hint vf-hours">Open, estimated ≤
-             <input class="vf-hours-input" type="number" min="0" step="0.25"
-                    inputmode="decimal" value="${quickHours}" aria-label="Max hours"> h</span>`
-        : `<span class="vf-item-hint">${m.hint}</span>`;
-      return `${sep}<div tabindex="0" role="menuitemradio" aria-checked="${active}"
-          class="vf-item${active ? ' active' : ''}${n === 0 ? ' empty' : ''}"
-          data-mode="${m.id}" style="--vf-color:${m.color};">
-          <span class="vf-item-icon">${m.icon}</span>
-          <span class="vf-item-text">
-            <span class="vf-item-label">${m.label}</span>
-            ${hint}
-          </span>
-          <span class="vf-item-count">${n}</span>
-          <span class="vf-item-check">${active ? '✓' : ''}</span>
-        </div>`;
-    }).join('');
+    this.filter.refresh(tasks.flatMap((t) => t.subtasks));
+    const col = this.wrap.closest('.grid-col');
+    col?.style.setProperty('--vf-color', this.filter.mode.color);
+    col?.classList.toggle('vf-filtered', !this.filter.isDefault);
   }
 
   _bindScroll() {
@@ -502,7 +310,7 @@ export class GridView {
 
   // In the "⚡ Quick tasks" view each row shows its estimate as a small chip
   _showsHoursChip(st) {
-    return this.viewMode === 'quick' && st.estHoursNum > 0;
+    return this.filter.mode.id === 'quick' && st.estHoursNum > 0;
   }
 
   // ----- Desktop grid -----
@@ -754,11 +562,12 @@ export class GridView {
   // Default view keeps the old behavior (always-tasks and empty tasks stay visible).
   // Every other view hides tasks that have no matching subtasks.
   _visibleTasks(tasks) {
-    if (this.viewMode === 'all') return tasks;
-    if (this.viewMode === DEFAULT_VIEW_MODE) {
+    const mode = this.filter.mode.id;
+    if (mode === 'all') return tasks;
+    if (mode === DEFAULT_VIEW_MODE) {
       return tasks.filter((task) => task.persistent || !this._isTaskDone(task));
     }
-    return tasks.filter((task) => task.subtasks.some((st) => this._matchesView(st)));
+    return tasks.filter((task) => task.subtasks.some((st) => this.filter.matches(st)));
   }
 
   // Open subtasks first, keeping each one's original index for data attributes
@@ -766,7 +575,7 @@ export class GridView {
     return task.subtasks
       .map((st, si) => ({ st, si }))
       .sort((a, b) => (a.st.done ? 1 : 0) - (b.st.done ? 1 : 0))
-      .filter(({ st }) => this._matchesView(st));
+      .filter(({ st }) => this.filter.matches(st));
   }
 
   _renderTaskLabel(tag, nameCls, task) {

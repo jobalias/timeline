@@ -1,0 +1,204 @@
+/* ============================================================
+   VIEW FILTER — the "Show…" pill + dropdown used by the Grid
+   (top-left corner) and the Planner (backlog header).
+   Built by js/core/ViewFilter.js.
+   ============================================================ */
+
+.view-filter {
+  position: relative;
+  display: inline-block;
+  font-family: var(--font-main);
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  --vf-color: var(--accent);
+}
+.view-filter .vf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 1px 7px 1px 5px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.view-filter .vf-btn:hover,
+.view-filter.open .vf-btn {
+  transform: none;
+  box-shadow: none;
+  border-color: var(--border);
+  color: var(--text);
+}
+.view-filter .vf-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--vf-color);
+}
+.view-filter .vf-caret { font-size: 9px; opacity: 0.7; }
+
+/* A non-default view is active: tint the button in that view's color */
+.view-filter.active .vf-btn {
+  color: var(--vf-color);
+  border-color: var(--vf-color);
+  background: color-mix(in srgb, var(--vf-color) 12%, var(--panel));
+}
+.view-filter.active .vf-label { color: var(--text); }
+
+
+.vf-menu {
+  position: fixed;   /* placed by ViewFilter._position() so containers can't clip it */
+  z-index: 200;
+  width: min(270px, calc(100vw - 16px));
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-modal);
+  white-space: normal;
+}
+.vf-menu[hidden] { display: none; }
+.vf-menu-title {
+  padding: 4px 8px 6px;
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.vf-sep {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--cell-border);
+}
+.vf-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border: none;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  font-size: var(--fs-small);
+  color: var(--text);
+  cursor: pointer;
+}
+.vf-item:hover,
+.vf-item:focus-visible {
+  transform: none;
+  box-shadow: none;
+  outline: none;
+  background: color-mix(in srgb, var(--vf-color) 10%, var(--panel));
+}
+.vf-item.active {
+  border-left-color: var(--vf-color);
+  background: color-mix(in srgb, var(--vf-color) 15%, var(--panel));
+}
+.vf-item-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--vf-color);
+  background: color-mix(in srgb, var(--vf-color) 16%, var(--panel));
+}
+.vf-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.vf-item-label { font-weight: 600; }
+.vf-item-hint {
+  font-size: var(--fs-tiny);
+  color: var(--muted);
+}
+.vf-item-count {
+  flex: none;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  color: var(--vf-color);
+  background: color-mix(in srgb, var(--vf-color) 14%, var(--panel));
+}
+/* Typeable hours in the "⚡ Quick tasks" row */
+.vf-hours {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.vf-hours .vf-hours-input {
+  width: 44px !important;
+  margin: 1px 0 0 !important;
+  padding: 1px 4px !important;
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  text-align: center;
+  color: var(--gold-text);
+  border: 1px dashed var(--gold-border) !important;
+  border-radius: 5px !important;
+  background: var(--panel) !important;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.vf-hours .vf-hours-input::-webkit-outer-spin-button,
+.vf-hours .vf-hours-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.vf-hours .vf-hours-input:focus {
+  outline: none;
+  border-style: solid !important;
+}
+.vf-item.empty .vf-item-count { color: var(--muted); background: var(--neutral-bg); }
+.vf-item.empty .vf-item-label { color: var(--muted); }
+.vf-item-check {
+  flex: none;
+  width: 12px;
+  font-weight: 700;
+  color: var(--vf-color);
+}
+
+/* Shown in place of the list when the chosen view has no matches */
+.vf-empty {
+  padding: 48px 20px 20px;
+  text-align: center;
+  color: var(--muted);
+  font-size: var(--fs-body);
+}
+.vf-empty-icon {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 22px;
+}
+.vf-empty-reset {
+  display: block;
+  margin: 10px auto 0;
+  font-size: var(--fs-small);
+}

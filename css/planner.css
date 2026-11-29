@@ -143,7 +143,19 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
   border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
+.backlog-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.backlog-header .view-filter { margin-left: auto; flex: none; }
+/* Filter on: same colored top rule as the Grid */
+.backlog-strip.vf-filtered { box-shadow: inset 0 3px 0 var(--vf-color); }
 .backlog-cards {
   flex: 1;
   display: flex;

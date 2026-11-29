@@ -20,7 +20,7 @@ Plain ES modules, no build step: open `index.html` and `js/app.js` starts everyt
   `WhiteboardView`, `GridView` (+ `DayView` side panel), `PlannerView` (FullCalendar), `ProgressView` are the four tabs; `TaskModal`, `NoteModal`, `DeleteDialog`, `CalendarView` (the scheduler overlay), `CalendarPicker`, `UndoControls`.
 - **js/lib/fullcalendar.min.js** — third-party, don't edit.
 - **css/** — loaded in this order (later files win on ties):
-  `tokens` (all colours, fonts, sizes) → `base` → `components` → `toolbar` → `grid` → `dayview` → `hoursfilter` → `planner` → `progress` → `whiteboard` → `scheduler` → `modals` → `undo`.
+  `tokens` (all colours, fonts, sizes) → `base` → `components` → `toolbar` → `grid` → `dayview` → `hoursfilter` → `viewfilter` → `planner` → `progress` → `whiteboard` → `scheduler` → `modals` → `undo`.
 
 ## How data flows
 
