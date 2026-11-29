@@ -1,7 +1,7 @@
 /* ============================================================
    TOOLBAR — The Grid page's top bar: settings/refresh group,
    + Add Task, week navigation, and the status/account cluster.
-   (The ⏱ hours filter lives in hoursfilter.css.)
+   (The Grid's "Show…" view filter lives in grid.css.)
    ============================================================ */
 
 /* ---- Bar + groups ---- */

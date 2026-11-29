@@ -510,6 +510,35 @@ th, td {
   color: var(--vf-color);
   background: color-mix(in srgb, var(--vf-color) 14%, var(--panel));
 }
+/* Typeable hours in the "⚡ Quick tasks" row */
+.vf-hours {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.vf-hours .vf-hours-input {
+  width: 44px !important;
+  margin: 1px 0 0 !important;
+  padding: 1px 4px !important;
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  text-align: center;
+  color: var(--gold-text);
+  border: 1px dashed var(--gold-border) !important;
+  border-radius: 5px !important;
+  background: var(--panel) !important;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.vf-hours .vf-hours-input::-webkit-outer-spin-button,
+.vf-hours .vf-hours-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.vf-hours .vf-hours-input:focus {
+  outline: none;
+  border-style: solid !important;
+}
 .vf-item.empty .vf-item-count { color: var(--muted); background: var(--neutral-bg); }
 .vf-item.empty .vf-item-label { color: var(--muted); }
 .vf-item-check {
