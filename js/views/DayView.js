@@ -8,11 +8,13 @@ const DEFAULT_SCROLL_HOUR = 8;
 const MIN_BUSY_PX = 18;
 const MIN_BLOCK_PX = 20;
 
+const MODE_KEY = 'dayPanelMode';   // 'schedule' (hour grid) | 'today' (Today board)
+
 const hourPx = () => cssVar('--dayview-hour-px', 44);
 const hoursIntoDay = (date) => date.getHours() + date.getMinutes() / 60;
 
 export class DayView {
-  constructor(store, googleCalendar, settings) {
+  constructor(store, googleCalendar, settings, { onShowToday = () => {} } = {}) {
     this.store = store;
     this.gcal = googleCalendar;
     this.settings = settings;
@@ -26,6 +28,36 @@ export class DayView {
     document.getElementById('dayPrev').addEventListener('click', () => this._shiftDay(-1));
     document.getElementById('dayNext').addEventListener('click', () => this._shiftDay(1));
     document.getElementById('dayToday').addEventListener('click', () => this._goToday());
+
+    // 🕘 Schedule / ✎ Today switch at the top of the panel
+    this.onShowToday = onShowToday;
+    this.mode = 'schedule';
+    try { if (localStorage.getItem(MODE_KEY) === 'today') this.mode = 'today'; } catch {}
+    this.root.querySelectorAll('.dv-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => this.setMode(btn.dataset.mode));
+    });
+    // dragging a grid subtask over "✎ Today" flips the panel so you can drop it there
+    this.root.querySelector('.dv-mode-btn[data-mode="today"]')?.addEventListener('dragenter', () => {
+      if (this.mode !== 'today' && document.body.classList.contains('tdb-grid-dragging')) this.setMode('today');
+    });
+    this._applyMode();
+  }
+
+  setMode(mode) {
+    this.mode = mode === 'today' ? 'today' : 'schedule';
+    try { localStorage.setItem(MODE_KEY, this.mode); } catch {}
+    this._applyMode();
+    if (this.mode === 'today') this.onShowToday();
+    else this.render();
+  }
+
+  _applyMode() {
+    this.root.classList.toggle('mode-today', this.mode === 'today');
+    this.root.querySelectorAll('.dv-mode-btn').forEach((btn) => {
+      const on = btn.dataset.mode === this.mode;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', String(on));
+    });
   }
 
   // ----- Public API -----

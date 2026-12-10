@@ -2,6 +2,7 @@ import { DAYS_SHOWN } from '../config.js';
 import { startOfDay, sameDay, parseYmd, fmtShortDate } from '../core/dates.js';
 import { escapeHtml, _isDueToday } from '../utils.js';
 import { ViewFilter, DEFAULT_VIEW_MODE } from '../core/ViewFilter.js';
+import { SUBTASK_MIME } from './TodayBoard.js';
 
 const MOBILE_BREAKPOINT = 768;   // same as the phone breakpoint in css/grid.css
 const MOBILE_DAYS_SHOWN = 10;
@@ -129,6 +130,7 @@ export class GridView {
     this._bindMobileNoteTap();
     this._bindMobileSwipe();
     this._bindCheckboxChange();
+    this._bindDragToToday();
     this._bindViewFilter();
     this._bindScroll();
     this._bindResize();
@@ -260,6 +262,20 @@ export class GridView {
       row.style.removeProperty('--swipe-x');
       row.style.removeProperty('--swipe-strength');
     }, SWIPE.snapBackMs);
+  }
+
+  // Desktop: drag a subtask's label cell onto the Today board (TodayBoard handles the drop)
+  _bindDragToToday() {
+    this.wrap.addEventListener('dragstart', (e) => {
+      const cell = e.target.closest?.('[data-drag-subtask]');
+      if (!cell) return;
+      const name = cell.querySelector('.st-name')?.textContent || '';
+      e.dataTransfer.setData(SUBTASK_MIME, JSON.stringify({ subtaskId: cell.dataset.dragSubtask }));
+      e.dataTransfer.setData('text/plain', name);
+      e.dataTransfer.effectAllowed = 'copy';
+      document.body.classList.add('tdb-grid-dragging');
+    });
+    this.wrap.addEventListener('dragend', () => document.body.classList.remove('tdb-grid-dragging'));
   }
 
   _bindCheckboxChange() {
@@ -406,7 +422,7 @@ export class GridView {
 
     const hf = this._showsHoursChip(st);
     return `<tr class="subtask-tr" style="--task-color:${task.color};">
-      <td class="label-col ${rowCls}">
+      <td class="label-col ${rowCls}" draggable="true" data-drag-subtask="${st.id}">
         ${hasNote(st) ? NOTE_BADGE : ''}
         <div class="st-row">
           <span class="st-lead">${leadSlot}</span>

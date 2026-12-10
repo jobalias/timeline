@@ -2,7 +2,7 @@
 // Planner, progress and whiteboard are core/View subclasses; the grid tab is GridView + DayView.
 
 export class ViewSwitcher {
-  constructor({ grid, dayView, plannerView, progressView, whiteboardView }, initial = 'whiteboard') {
+  constructor({ grid, dayView, plannerView, progressView, whiteboardView, wbToday, gridToday }, initial = 'whiteboard') {
     Object.assign(this, { grid, dayView, plannerView, progressView, whiteboardView });
     this.active = initial;
 
@@ -15,6 +15,7 @@ export class ViewSwitcher {
           grid.onShow();
           dayView.render();
           dayView.startNowLineTimer();
+          gridToday.render();
         },
         render: () => {
           grid.render();
@@ -36,7 +37,10 @@ export class ViewSwitcher {
       whiteboard: {
         tab: 'tabWhiteboard',
         container: 'whiteboardViewContainer',
-        activate: () => whiteboardView.activate(),
+        activate: () => {
+          whiteboardView.activate();
+          wbToday.render();
+        },
         render: () => whiteboardView.refresh(),
       },
     };

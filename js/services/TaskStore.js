@@ -14,6 +14,7 @@ export class TaskStore {
     this.completionLog = saved.completionLog;
     this.calendarSyncEnabled = saved.calendarSyncEnabled;
     this.whiteboard = saved.whiteboard; // [{ id, kind: 'category'|'task'|'subtask', text, added }]
+    this.todayBoard = saved.todayBoard; // [{ id, kind: 'note'|'subtask', … }] — see TodayBoard.js
     this.listeners = [];
 
     this.history = new UndoHistory(() => this._serialize());
@@ -47,6 +48,7 @@ export class TaskStore {
   find(id) { return this.tasks.find((t) => t.id === id); }
   getCompletionLog() { return this.completionLog; }
   getWhiteboard() { return this.whiteboard; }
+  getTodayBoard() { return this.todayBoard; }
 
   // Done tasks last, then by soonest due date (stable sort keeps the first ordering on ties).
   getSorted() {
@@ -257,6 +259,12 @@ export class TaskStore {
 
   saveWhiteboard(opts) { this.save(opts); }
 
+  // ---------- Today board (TodayBoard.js) ----------
+  setTodayBoard(items, opts) {
+    this.todayBoard = items;
+    this.save(opts);
+  }
+
   // ---------- Google Calendar (see CalendarSync) ----------
   deleteSubtaskEvents(st, scope, googleCalendar) {
     return this.calendar.deleteSubtaskEvents(st, scope, googleCalendar);
@@ -281,12 +289,13 @@ export class TaskStore {
   undo() { return this._restore(this.history.stepBack()); }
   redo() { return this._restore(this.history.stepForward()); }
 
-  // undo snapshot shape: tasks + completion log + whiteboard
+  // undo snapshot shape: tasks + completion log + whiteboard + today board
   _serialize() {
     return JSON.stringify({
       tasks: this.tasks.map((t) => t.toJSON()),
       completionLog: this.completionLog,
       whiteboard: this.whiteboard,
+      todayBoard: this.todayBoard,
     });
   }
 
@@ -297,6 +306,7 @@ export class TaskStore {
     this.tasks = (d.tasks || []).map((t) => new Task(t));
     this.completionLog = d.completionLog || [];
     this.whiteboard = d.whiteboard || [];
+    this.todayBoard = d.todayBoard || [];
     this.history.markRestored(json);
     this._persist();
     this.history.emit();
@@ -329,9 +339,10 @@ export class TaskStore {
   // Called after Google connects: last-write-wins, so Drive wins on load.
   loadFromDrive() { return this.sync.load(); }
 
-  _applyDriveData({ tasks, completionLog, calendarSyncEnabled, whiteboard }) {
+  _applyDriveData({ tasks, completionLog, calendarSyncEnabled, whiteboard, todayBoard }) {
     if (calendarSyncEnabled !== undefined) this.calendarSyncEnabled = calendarSyncEnabled;
     if (whiteboard) this.whiteboard = whiteboard;
+    if (todayBoard) this.todayBoard = todayBoard;
     this.tasks = tasks.map((t) => new Task(t));
     this.completionLog = completionLog;
     this._assignPaletteColors();

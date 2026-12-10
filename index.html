@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/dayview.css">
   <link rel="stylesheet" href="css/hoursfilter.css">
   <link rel="stylesheet" href="css/viewfilter.css">
+  <link rel="stylesheet" href="css/today.css">
   <link rel="stylesheet" href="css/planner.css">
   <link rel="stylesheet" href="css/progress.css">
   <link rel="stylesheet" href="css/whiteboard.css">
@@ -63,6 +64,8 @@
 
     <!-- ---------- Whiteboard ---------- -->
     <section id="whiteboardViewContainer">
+      <div class="wb-layout">
+      <div class="wb-main">
       <div class="wb-toolbar">
         <div class="wb-styles" role="group" aria-label="Line style">
           <button class="wb-style-btn" data-kind="category" title="Category (⌘1)">Category</button>
@@ -82,6 +85,9 @@
       </div>
       <div class="wb-board">
         <div id="wbList"></div>
+      </div>
+      </div>
+      <aside class="wb-today" id="wbToday"></aside>  <!-- Today board, built by js/views/TodayBoard.js -->
       </div>
     </section>
 
@@ -125,6 +131,10 @@
         </div>
 
         <aside class="day-view" id="dayView">
+          <div class="dv-mode" role="tablist" aria-label="Day panel">
+            <button class="dv-mode-btn" data-mode="schedule" role="tab" type="button">🕘 Schedule</button>
+            <button class="dv-mode-btn" data-mode="today" role="tab" type="button">✎ Today</button>
+          </div>
           <div class="day-view-header">
             <button id="dayPrev">←</button>
             <div class="day-view-title" id="dayViewTitle">Today</div>
@@ -132,6 +142,7 @@
           </div>
           <button class="day-today-btn" id="dayToday">Jump to today</button>
           <div class="day-view-body" id="dayViewBody"></div>
+          <div class="dv-today" id="gridToday"></div>  <!-- Today board, built by js/views/TodayBoard.js -->
         </aside>
       </div>
     </section>

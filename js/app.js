@@ -14,6 +14,7 @@ import { CalendarPicker } from './views/CalendarPicker.js';
 import { PlannerView } from './views/PlannerView.js';
 import { ProgressView } from './views/ProgressView.js';
 import { WhiteboardView } from './views/WhiteboardView.js';
+import { TodayBoard } from './views/TodayBoard.js';
 import { UndoControls } from './views/UndoControls.js';
 import { SyncStatus } from './controllers/SyncStatus.js';
 import { ViewSwitcher } from './controllers/ViewSwitcher.js';
@@ -54,7 +55,9 @@ class App {
     this.calendarView = new CalendarView(this.store, this.gcal, this.settings, {
       onDone: (result) => this.scheduling.advance(result),
     });
-    this.dayView = new DayView(this.store, this.gcal, this.settings);
+    this.dayView = new DayView(this.store, this.gcal, this.settings, {
+      onShowToday: () => this.gridToday.render(),
+    });
     this.calendarPicker = new CalendarPicker(this.gcal, this.settings, {
       onSave: () => this.dayView.render(),
     });
@@ -64,6 +67,15 @@ class App {
       onNoteChanged: (saved) => this.taskActions.syncNoteToCalendar(saved),
     });
     this.whiteboardView = new WhiteboardView(this.store, this.taskModal);
+
+    // Today board: beside the Whiteboard, and as the Grid's alternative to the day calendar
+    const todayOpts = {
+      onToggleSubtask: (taskId, subIndex, checked) => this.taskActions.toggleDone(taskId, subIndex, checked),
+      pickTask: (name, subData, onSaved) => this.whiteboardView.openTaskPicker(name, subData, onSaved),
+    };
+    this.wbToday = new TodayBoard(document.getElementById('wbToday'), this.store, todayOpts);
+    this.gridToday = new TodayBoard(document.getElementById('gridToday'), this.store, todayOpts);
+    this.whiteboardView.todayBoard = this.wbToday;
     this.undoControls = new UndoControls(this.store);
 
     this.grid = new GridView(this.store, {

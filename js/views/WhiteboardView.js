@@ -73,12 +73,13 @@ export class WhiteboardView extends View {
 
     this.picker = new Modal('wbPickBackdrop', {
       closeOnBackdrop: true,
-      onClose: () => { this._pickSubId = null; },
+      onClose: () => { this._pickReq = null; },
     });
     this.pickTitle = document.getElementById('wbPickTitle');
     this.pickFilter = document.getElementById('wbPickFilter');
     this.pickList = document.getElementById('wbPickList');
-    this._pickSubId = null;
+    this._pickReq = null;     // { name, subData, parent, onSaved } while the picker is open
+    this.todayBoard = null;   // set by the app: whiteboard lines can be dragged onto it
 
     this._bindToolbar();
     this._bindList();
@@ -646,6 +647,13 @@ export class WhiteboardView extends View {
     const { ids, indicator, beforeId, line, parentId } = d;
     indicator.remove();
     this._clearDropHighlight();
+    this.todayBoard?.previewDrop(null);
+
+    if (!cancelled && d.toToday) {
+      this.todayBoard.dropWhiteboardLine(line);
+      this.render();
+      return;
+    }
 
     if (cancelled || beforeId === undefined) {
       this.render();
@@ -656,6 +664,15 @@ export class WhiteboardView extends View {
   }
 
   _updateDropTarget(d, x, y) {
+    // over the Today board → drop a copy there instead of moving the line
+    d.toToday = !!this.todayBoard?.isPointOver(x, y);
+    this.todayBoard?.previewDrop(d.toToday ? y : null);
+    if (d.toToday) {
+      d.indicator.remove();
+      this._clearDropHighlight();
+      return;
+    }
+
     const rows = [...this.listEl.querySelectorAll('.wb-line')].filter((r) => !d.ids.has(r.dataset.id));
     // a task block may not land between a task and its subtasks
     const candidates = d.line.kind === 'task' ? rows.filter((r) => !r.classList.contains('has-parent')) : rows;
@@ -807,8 +824,32 @@ export class WhiteboardView extends View {
   }
 
   _openPicker(line) {
-    this._pickSubId = line.id;
-    this.pickTitle.textContent = `Add "${line.text.trim()}" to which task?`;
+    const parent = this._parentTask(line.id);
+    this._openPickerFor({
+      name: line.text.trim(),
+      subData: this._subData(line),
+      parent,
+      onSaved: (savedId, links, mode) => {
+        this._linkSubtasks(savedId, links);
+        // created (or picked) the whiteboard parent task → that line is now added too
+        if (parent && (mode === 'parent' || this._storeTaskFor(parent)?.id === savedId)) {
+          this._linkTask(parent, savedId);
+        }
+        this._afterPromote();
+      },
+    });
+  }
+
+  // Also used by the Today board: "which task should this become a subtask of?"
+  // subData = { name, estHours, due, wbId } (wbId comes back in `links` after saving);
+  // onSaved(savedId, links) runs once the task modal is saved.
+  openTaskPicker(name, subData, onSaved) {
+    this._openPickerFor({ name, subData, parent: null, onSaved });
+  }
+
+  _openPickerFor(req) {
+    this._pickReq = req;
+    this.pickTitle.textContent = `Add "${req.name}" to which task?`;
     this.pickFilter.value = '';
     this._renderPicker();
     this.picker.show();
@@ -816,11 +857,11 @@ export class WhiteboardView extends View {
   }
 
   _renderPicker() {
-    const sub = this._find(this._pickSubId);
-    if (!sub) return;
+    const req = this._pickReq;
+    if (!req) return;
     const query = norm(this.pickFilter.value);
     const matches = (s) => !query || norm(s).includes(query);
-    const parent = this._parentTask(sub.id);
+    const parent = req.parent;
     const parentName = parent?.text.trim();
     const parentStore = parent ? this._storeTaskFor(parent) : null;
     let html = '';
@@ -851,11 +892,10 @@ export class WhiteboardView extends View {
   }
 
   _choose(mode, value) {
-    const sub = this._find(this._pickSubId);
+    const req = this._pickReq;
     this.picker.close();
-    if (!sub) return;
-    const subData = this._subData(sub);
-    const parent = this._parentTask(sub.id);
+    if (!req) return;
+    const { subData } = req;
 
     if (mode === 'existing') {
       this.taskModal.openEdit(value, { extraSubtasks: [subData] });
@@ -864,13 +904,6 @@ export class WhiteboardView extends View {
       this.taskModal.openNew({ name: value, subtasks: [subData] });
     }
 
-    this.taskModal.setAfterSaveOnce((savedId, links) => {
-      this._linkSubtasks(savedId, links);
-      // created (or picked) the whiteboard parent task → that line is now added too
-      if (parent && (mode === 'parent' || this._storeTaskFor(parent)?.id === savedId)) {
-        this._linkTask(parent, savedId);
-      }
-      this._afterPromote();
-    });
+    this.taskModal.setAfterSaveOnce((savedId, links) => req.onSaved(savedId, links, mode));
   }
 }

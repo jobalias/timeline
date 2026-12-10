@@ -113,7 +113,7 @@ export class DriveSync {
 }
 
 // Drive files are a bare task array (legacy) or the full saved object.
-// calendarSyncEnabled / whiteboard are only present when Drive has them,
+// calendarSyncEnabled / whiteboard / todayBoard are only present when Drive has them,
 // so a missing whiteboard never overwrites the local one. Unknown → null.
 function parseDriveData(remote) {
   if (Array.isArray(remote)) return { tasks: remote, completionLog: [] };
@@ -125,5 +125,6 @@ function parseDriveData(remote) {
     calendarSyncEnabled: remote.calendarSyncEnabled !== false,
   };
   if (Array.isArray(remote.whiteboard)) data.whiteboard = remote.whiteboard;
+  if (Array.isArray(remote.todayBoard)) data.todayBoard = remote.todayBoard;
   return data;
 }
