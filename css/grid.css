@@ -95,7 +95,7 @@ th, td {
   margin-left: auto;   /* push buttons to the right edge */
 }
 .task-name:hover .task-btns { opacity: 1; }
-.task-edit, .task-del {
+.task-add, .task-edit, .task-del {
   padding: 1px 5px;
   font-size: 11px;
   border-radius: 5px;
@@ -103,6 +103,12 @@ th, td {
   border: none;
   background: transparent;
 }
+.task-add {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.task-add:hover { background: var(--chip-bg); color: var(--accent-dark); }
 .task-edit:hover { background: var(--neutral-bg); }
 .task-del:hover { background: var(--del-hover-bg); }
 .task-done .task-title {
@@ -462,10 +468,11 @@ th, td {
     opacity: 1;   /* always visible (no hover on touch) */
     gap: 4px;
   }
-  .m-task .task-edit, .m-task .task-del {
+  .m-task .task-add, .m-task .task-edit, .m-task .task-del {
     font-size: 15px;
     padding: 4px 8px;
   }
+  .m-task .task-add { font-size: 19px; }
 
   /* Subtask rows */
   .m-subtask {

@@ -61,6 +61,27 @@ export class TaskModal extends Modal {
     if (extraSubtasks.length) this._highlightNewRows(firstNew);
   }
 
+  // Quick "+" from a task header: just new subtask rows, existing ones untouched
+  openAddSubtask(id) {
+    const task = this.store.find(id);
+    if (!task) return;
+    this._reset(id, `Add subtask to "${task.name}"`, task.name);
+    this._setAddOnly(true);
+    this._addSubtaskRow();
+    this.show();
+    setTimeout(() => this.subtaskList.querySelector('.name-input')?.focus(), 50);
+  }
+
+  // Hides the task-name field; Save appends rows instead of replacing the list
+  _setAddOnly(on) {
+    this.addOnly = on;
+    // style.display rather than [hidden]: base.css gives inputs/labels their own display
+    this.nameInput.style.display = on ? 'none' : '';
+    const nameLabel = this.nameInput.previousElementSibling;
+    if (nameLabel?.tagName === 'LABEL') nameLabel.style.display = on ? 'none' : '';
+    this.saveBtn.textContent = on ? 'Add' : 'Save';
+  }
+
   // Run fn(savedId, wbLinks) once after the next successful save (cleared on cancel/reopen)
   setAfterSaveOnce(fn) { this._afterSaveOnce = fn; }
 
@@ -73,6 +94,7 @@ export class TaskModal extends Modal {
   // ---------- opening ----------
   _reset(editingId, title, name) {
     this.editingId = editingId;
+    this._setAddOnly(false);
     this._afterSaveOnce = null;
     this._pendingEventDeletions = [];
     this.title.textContent = title;
@@ -124,6 +146,10 @@ export class TaskModal extends Modal {
         hidden>${data.note ? escapeHtml(data.note) : ''}</textarea>`;
 
     row.querySelector('.del-btn').addEventListener('click', () => this._removeSubtaskRow(row));
+    // Quick-add: Enter in the name field adds right away
+    row.querySelector('.name-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && this.addOnly && !e.isComposing) { e.preventDefault(); this._save(); }
+    });
     row.querySelector('.st-note-toggle').addEventListener('click', () => this._showNote(row));
     if (data.note) this._showNote(row, { focus: false });
     this.subtaskList.appendChild(row);
@@ -174,6 +200,17 @@ export class TaskModal extends Modal {
     if (!name) { alert('Please enter a task name'); return; }
 
     const { subtasks, wbLinks } = this._collectSubtasks();
+    if (this.addOnly) {
+      if (!subtasks.length) {
+        this.subtaskList.querySelector('.name-input')?.focus();
+        return;
+      }
+      const startIndex = this.store.appendSubtasks(this.editingId, subtasks);
+      const savedId = this.editingId;
+      this.close();
+      this.onAfterSave(savedId, subtasks.map((_, i) => startIndex + i));
+      return;
+    }
     const result = this.editingId
       ? this._saveEdit(name, subtasks)
       : this._saveNew(name, subtasks);

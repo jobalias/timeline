@@ -67,6 +67,7 @@ class App {
     this.undoControls = new UndoControls(this.store);
 
     this.grid = new GridView(this.store, {
+      onAddSubtask: (id) => this.taskModal.openAddSubtask(id),
       onEditTask: (id) => this.taskModal.openEdit(id),
       onDeleteTask: (id) => this.taskActions.deleteTask(id),
       onSchedule: (taskId, subIndex) => {

@@ -12,7 +12,7 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];
 
 // Clicks on these never open a note
-const CONTROL_SELECTOR = '.done-check, .sched-btn, .task-edit, .task-del, .ball-dot';
+const CONTROL_SELECTOR = '.done-check, .sched-btn, .task-add, .task-edit, .task-del, .ball-dot';
 
 const SWIPE = {
   threshold: 60,       // px of horizontal travel that commits the action
@@ -30,9 +30,10 @@ const hasNote = (item) => Boolean(item.note && item.note.trim());
 const subIndexOf = (el) => parseInt(el.dataset.subIndex, 10);
 
 export class GridView {
-  constructor(store, { onEditTask, onDeleteTask, onSchedule, onToggleDone,
+  constructor(store, { onAddSubtask, onEditTask, onDeleteTask, onSchedule, onToggleDone,
                        onOpenTaskNote, onOpenSubtaskNote, onToggleWaiting }) {
     this.store = store;
+    this.onAddSubtask = onAddSubtask || (() => {});
     this.onEditTask = onEditTask;
     this.onDeleteTask = onDeleteTask;
     this.onSchedule = onSchedule;
@@ -136,6 +137,9 @@ export class GridView {
 
   _bindButtonClicks() {
     this.wrap.addEventListener('click', (e) => {
+      const addBtn = e.target.closest('.task-add');
+      if (addBtn) return this.onAddSubtask(addBtn.dataset.taskId);
+
       const editBtn = e.target.closest('.task-edit');
       if (editBtn) return this.onEditTask(editBtn.dataset.taskId);
 
@@ -584,6 +588,7 @@ export class GridView {
               ${hasNote(task) ? NOTE_BADGE : ''}
               <span class="task-title" title="${escapeHtml(task.name)}">${escapeHtml(task.name)}</span>
               <span class="task-btns">
+                <button class="task-add" data-task-id="${task.id}" title="Add subtask" aria-label="Add subtask">+</button>
                 <button class="task-edit" data-task-id="${task.id}" title="Edit">✎</button>
                 <button class="task-del" data-task-id="${task.id}" title="Delete">🗑</button>
               </span>
